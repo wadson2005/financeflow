@@ -145,3 +145,53 @@ class TestTenantIsolationAcrossModules:
 
         assert Decimal(summary_b["balance"]) == Decimal("0")
         assert Decimal(summary_b["income"]) == Decimal("0")
+
+    def test_alerts_do_not_leak_across_tenants(
+        self, tenant_a: AuthedClient, tenant_b: AuthedClient
+    ) -> None:
+        account_id = tenant_a.post("/api/v1/accounts", json={"name": "Conta A"}).json()["id"]
+        category_id = tenant_a.post(
+            "/api/v1/categories", json={"name": "Aluguel A", "type": "expense"}
+        ).json()["id"]
+        tenant_a.post(
+            "/api/v1/transactions",
+            json={
+                "bank_account_id": account_id,
+                "category_id": category_id,
+                "type": "expense",
+                "amount": "100.00",
+                "description": "Vencido A",
+                "due_date": "2020-01-01",
+            },
+        )
+
+        assert any(a["type"] == "overdue" for a in tenant_a.get("/api/v1/alerts").json())
+        assert tenant_b.get("/api/v1/alerts").json() == []
+
+    def test_insights_do_not_mix_tenants(
+        self, tenant_a: AuthedClient, tenant_b: AuthedClient
+    ) -> None:
+        account_id = tenant_a.post("/api/v1/accounts", json={"name": "Conta A"}).json()["id"]
+        category_id = tenant_a.post(
+            "/api/v1/categories", json={"name": "Vendas A", "type": "income"}
+        ).json()["id"]
+        tenant_a.post(
+            "/api/v1/transactions",
+            json={
+                "bank_account_id": account_id,
+                "category_id": category_id,
+                "type": "income",
+                "amount": "500.00",
+                "description": "Venda A",
+                "due_date": "2026-08-10",
+                "status": "paid",
+                "counterparty": "Cliente A",
+            },
+        )
+
+        insights_b = tenant_b.get(
+            "/api/v1/dashboard/insights",
+            params={"date_from": "2026-08-01", "date_to": "2026-08-31"},
+        ).json()
+
+        assert insights_b["top_client"] is None

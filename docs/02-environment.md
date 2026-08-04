@@ -14,7 +14,10 @@ Cada pacote (`backend/`, `frontend/`) tem seu próprio `.env.example`. Copie par
 | `REFRESH_TOKEN_EXPIRE_DAYS` | `7` | Validade do refresh token | Ajustar conforme política de sessão desejada |
 | `CORS_ORIGINS` | `http://localhost:5173` | Origens permitidas (separadas por vírgula) | Domínio real do frontend em produção |
 | `LOG_LEVEL` | `INFO` | Nível de log | `INFO` ou `WARNING`; evitar `DEBUG` em produção (risco de vazar dados sensíveis em log) |
-| `SMTP_*` / `EMAIL_FROM` | *(reservado)* | Envio de e-mail para alertas | Configurado na Fase 3, quando notificações forem implementadas |
+| `SMTP_HOST` | *(vazio)* | Servidor SMTP para e-mail de alertas (RF13) | Host do provedor transacional (ex.: Resend, SendGrid); vazio = envio desabilitado, apenas loga |
+| `SMTP_PORT` | `587` | Porta SMTP (STARTTLS) | Conforme o provedor |
+| `SMTP_USER` / `SMTP_PASSWORD` | *(vazio)* | Credenciais SMTP | Credenciais do provedor transacional |
+| `EMAIL_FROM` | `no-reply@financeflow.local` | Remetente dos e-mails de alerta | Domínio verificado no provedor |
 
 **Nunca** commitar `SECRET_KEY`, credenciais de banco ou credenciais SMTP reais.
 

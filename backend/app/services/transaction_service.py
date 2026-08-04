@@ -1,6 +1,7 @@
 import uuid
 from datetime import date
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.errors import ConflictError, NotFoundError
@@ -9,7 +10,13 @@ from app.repositories.account_repository import AccountRepository
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.cost_center_repository import CostCenterRepository
 from app.repositories.transaction_repository import TransactionRepository
-from app.schemas.transaction import TransactionCreate, TransactionUpdate
+from app.schemas.transaction import (
+    TransactionCreate,
+    TransactionImportError,
+    TransactionImportRequest,
+    TransactionImportResponse,
+    TransactionUpdate,
+)
 
 
 def list_transactions(
@@ -86,6 +93,32 @@ def update_transaction(
         raise NotFoundError("Transaction not found")
     db.commit()
     return transaction
+
+
+def import_transactions(
+    db: Session, tenant_id: uuid.UUID, user_id: uuid.UUID, data: TransactionImportRequest
+) -> TransactionImportResponse:
+    """RN11: import only ever creates new rows — never overwrites or
+    dedupes existing ones, that's left to the user to review beforehand.
+    Each row is independent: one bad row is reported and skipped, valid
+    rows are still committed (partial success)."""
+    created = 0
+    errors: list[TransactionImportError] = []
+
+    for index, item in enumerate(data.transactions):
+        try:
+            create_transaction(db, tenant_id, user_id, item)
+            created += 1
+        except (NotFoundError, ConflictError) as exc:
+            db.rollback()
+            errors.append(TransactionImportError(index=index, message=str(exc)))
+        except IntegrityError:
+            db.rollback()
+            errors.append(
+                TransactionImportError(index=index, message="Erro ao salvar o lançamento")
+            )
+
+    return TransactionImportResponse(created=created, errors=errors)
 
 
 def delete_transaction(db: Session, tenant_id: uuid.UUID, transaction_id: uuid.UUID) -> None:

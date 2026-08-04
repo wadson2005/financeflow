@@ -64,3 +64,19 @@ class TransactionListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class TransactionImportRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    transactions: list[TransactionCreate] = Field(min_length=1, max_length=1000)
+
+
+class TransactionImportError(BaseModel):
+    index: int
+    message: str
+
+
+class TransactionImportResponse(BaseModel):
+    created: int
+    errors: list[TransactionImportError]

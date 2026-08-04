@@ -1,16 +1,23 @@
 import calendar
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.bank_account import BankAccount
-from app.models.category import CategoryType
-from app.models.transaction import TransactionStatus
+from app.models.category import Category, CategoryType
+from app.models.transaction import Transaction, TransactionStatus
 from app.repositories.transaction_repository import TransactionRepository
-from app.schemas.dashboard import CashFlowPoint, CashFlowResponse, DashboardSummary
+from app.schemas.dashboard import (
+    CashFlowPoint,
+    CashFlowResponse,
+    CategoryTotal,
+    CounterpartyTotal,
+    DashboardInsights,
+    DashboardSummary,
+)
 
 
 def _default_period() -> tuple[date, date]:
@@ -32,15 +39,9 @@ def _active_account_ids(db: Session, tenant_id: uuid.UUID) -> list[uuid.UUID]:
     return list(db.execute(stmt).scalars().all())
 
 
-def get_summary(
-    db: Session, tenant_id: uuid.UUID, *, date_from: date | None, date_to: date | None
-) -> DashboardSummary:
-    """RN03: balance is the sum of active accounts' initial balance plus
-    every paid transaction against them, to date — not scoped to the
-    requested period. Period income/expenses only count paid (realized)
-    transactions, matching what "actually happened" this period.
-    """
-    period_start, period_end = _resolve_period(date_from, date_to)
+def get_current_balance(db: Session, tenant_id: uuid.UUID) -> Decimal:
+    """RN03: initial balance of active accounts plus every paid transaction
+    against them, to date — never scoped to a reporting period."""
     active_account_ids = _active_account_ids(db, tenant_id)
 
     initial_balance = db.scalar(
@@ -50,7 +51,6 @@ def get_summary(
     ) or Decimal("0")
 
     tx_repo = TransactionRepository(db, tenant_id)
-
     paid_income_to_date = tx_repo.sum_amount(
         type=CategoryType.INCOME,
         status=TransactionStatus.PAID,
@@ -61,8 +61,18 @@ def get_summary(
         status=TransactionStatus.PAID,
         bank_account_ids=active_account_ids,
     )
-    balance = initial_balance + paid_income_to_date - paid_expenses_to_date
+    return initial_balance + paid_income_to_date - paid_expenses_to_date
 
+
+def get_summary(
+    db: Session, tenant_id: uuid.UUID, *, date_from: date | None, date_to: date | None
+) -> DashboardSummary:
+    """Period income/expenses only count paid (realized) transactions,
+    matching what "actually happened" this period."""
+    period_start, period_end = _resolve_period(date_from, date_to)
+    balance = get_current_balance(db, tenant_id)
+
+    tx_repo = TransactionRepository(db, tenant_id)
     period_income = tx_repo.sum_amount(
         type=CategoryType.INCOME,
         status=TransactionStatus.PAID,
@@ -111,3 +121,114 @@ def get_cash_flow(
     ]
 
     return CashFlowResponse(period_start=period_start, period_end=period_end, points=points)
+
+
+def _pct_change(current: Decimal, previous: Decimal) -> Decimal | None:
+    """None when there's no meaningful baseline to compare against."""
+    if previous == 0:
+        return None
+    return ((current - previous) / previous * 100).quantize(Decimal("0.01"))
+
+
+def _previous_period(period_start: date, period_end: date) -> tuple[date, date]:
+    duration_days = (period_end - period_start).days + 1
+    previous_end = period_start - timedelta(days=1)
+    previous_start = previous_end - timedelta(days=duration_days - 1)
+    return previous_start, previous_end
+
+
+def _top_expense_category(
+    db: Session, tenant_id: uuid.UUID, period_start: date, period_end: date
+) -> CategoryTotal | None:
+    stmt = (
+        select(Category.id, Category.name, func.sum(Transaction.amount).label("total"))
+        .join(Category, Category.id == Transaction.category_id)
+        .where(
+            Transaction.tenant_id == tenant_id,
+            Transaction.deleted.is_(False),
+            Transaction.type == CategoryType.EXPENSE,
+            Transaction.status == TransactionStatus.PAID,
+            Transaction.due_date >= period_start,
+            Transaction.due_date <= period_end,
+        )
+        .group_by(Category.id, Category.name)
+        .order_by(func.sum(Transaction.amount).desc())
+        .limit(1)
+    )
+    row = db.execute(stmt).first()
+    if row is None:
+        return None
+    return CategoryTotal(category_id=row.id, name=row.name, total=row.total)
+
+
+def _top_counterparty(
+    db: Session, tenant_id: uuid.UUID, period_start: date, period_end: date, type_: CategoryType
+) -> CounterpartyTotal | None:
+    stmt = (
+        select(Transaction.counterparty, func.sum(Transaction.amount).label("total"))
+        .where(
+            Transaction.tenant_id == tenant_id,
+            Transaction.deleted.is_(False),
+            Transaction.type == type_,
+            Transaction.status == TransactionStatus.PAID,
+            Transaction.counterparty.is_not(None),
+            Transaction.due_date >= period_start,
+            Transaction.due_date <= period_end,
+        )
+        .group_by(Transaction.counterparty)
+        .order_by(func.sum(Transaction.amount).desc())
+        .limit(1)
+    )
+    row = db.execute(stmt).first()
+    if row is None:
+        return None
+    return CounterpartyTotal(name=row.counterparty, total=row.total)
+
+
+def get_insights(
+    db: Session, tenant_id: uuid.UUID, *, date_from: date | None, date_to: date | None
+) -> DashboardInsights:
+    """RF11: % change vs. the immediately preceding period of equal length,
+    plus the period's top expense category, client, and supplier — all
+    scoped to paid (realized) transactions, consistent with get_summary."""
+    period_start, period_end = _resolve_period(date_from, date_to)
+    previous_start, previous_end = _previous_period(period_start, period_end)
+
+    tx_repo = TransactionRepository(db, tenant_id)
+
+    current_income = tx_repo.sum_amount(
+        type=CategoryType.INCOME,
+        status=TransactionStatus.PAID,
+        date_from=period_start,
+        date_to=period_end,
+    )
+    previous_income = tx_repo.sum_amount(
+        type=CategoryType.INCOME,
+        status=TransactionStatus.PAID,
+        date_from=previous_start,
+        date_to=previous_end,
+    )
+    current_expenses = tx_repo.sum_amount(
+        type=CategoryType.EXPENSE,
+        status=TransactionStatus.PAID,
+        date_from=period_start,
+        date_to=period_end,
+    )
+    previous_expenses = tx_repo.sum_amount(
+        type=CategoryType.EXPENSE,
+        status=TransactionStatus.PAID,
+        date_from=previous_start,
+        date_to=previous_end,
+    )
+
+    return DashboardInsights(
+        income_change_pct=_pct_change(current_income, previous_income),
+        expenses_change_pct=_pct_change(current_expenses, previous_expenses),
+        top_expense_category=_top_expense_category(db, tenant_id, period_start, period_end),
+        top_client=_top_counterparty(db, tenant_id, period_start, period_end, CategoryType.INCOME),
+        top_supplier=_top_counterparty(
+            db, tenant_id, period_start, period_end, CategoryType.EXPENSE
+        ),
+        period_start=period_start,
+        period_end=period_end,
+    )

@@ -1,3 +1,4 @@
+from app.models.alert import Alert, AlertType
 from app.models.bank_account import AccountType, BankAccount
 from app.models.category import Category, CategoryType
 from app.models.cost_center import CostCenter
@@ -8,6 +9,8 @@ from app.models.user import User, UserRole
 
 __all__ = [
     "AccountType",
+    "Alert",
+    "AlertType",
     "BankAccount",
     "Category",
     "CategoryType",
