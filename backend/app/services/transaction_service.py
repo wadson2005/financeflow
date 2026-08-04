@@ -1,0 +1,123 @@
+import uuid
+from datetime import date
+
+from sqlalchemy.orm import Session
+
+from app.errors import ConflictError, NotFoundError
+from app.models.transaction import Transaction, TransactionStatus
+from app.repositories.account_repository import AccountRepository
+from app.repositories.category_repository import CategoryRepository
+from app.repositories.cost_center_repository import CostCenterRepository
+from app.repositories.transaction_repository import TransactionRepository
+from app.schemas.transaction import TransactionCreate, TransactionUpdate
+
+
+def list_transactions(
+    db: Session,
+    tenant_id: uuid.UUID,
+    *,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    bank_account_id: uuid.UUID | None = None,
+    category_id: uuid.UUID | None = None,
+    cost_center_id: uuid.UUID | None = None,
+    status: TransactionStatus | None = None,
+    search: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list[Transaction], int]:
+    return TransactionRepository(db, tenant_id).search(
+        date_from=date_from,
+        date_to=date_to,
+        bank_account_id=bank_account_id,
+        category_id=category_id,
+        cost_center_id=cost_center_id,
+        status=status,
+        search=search,
+        limit=limit,
+        offset=offset,
+    )
+
+
+def get_transaction(db: Session, tenant_id: uuid.UUID, transaction_id: uuid.UUID) -> Transaction:
+    transaction = TransactionRepository(db, tenant_id).get(transaction_id)
+    if transaction is None:
+        raise NotFoundError("Transaction not found")
+    return transaction
+
+
+def create_transaction(
+    db: Session, tenant_id: uuid.UUID, user_id: uuid.UUID, data: TransactionCreate
+) -> Transaction:
+    payload = data.model_dump()
+    _validate_references(
+        db,
+        tenant_id,
+        bank_account_id=payload["bank_account_id"],
+        category_id=payload["category_id"],
+        cost_center_id=payload.get("cost_center_id"),
+        type=payload["type"],
+    )
+
+    transaction = TransactionRepository(db, tenant_id).create(created_by=user_id, **payload)
+    db.commit()
+    return transaction
+
+
+def update_transaction(
+    db: Session, tenant_id: uuid.UUID, transaction_id: uuid.UUID, data: TransactionUpdate
+) -> Transaction:
+    updates = data.model_dump(exclude_unset=True)
+
+    reference_fields = ("bank_account_id", "category_id", "cost_center_id", "type")
+    if any(field in updates for field in reference_fields):
+        current = get_transaction(db, tenant_id, transaction_id)
+        _validate_references(
+            db,
+            tenant_id,
+            bank_account_id=updates.get("bank_account_id", current.bank_account_id),
+            category_id=updates.get("category_id", current.category_id),
+            cost_center_id=updates.get("cost_center_id", current.cost_center_id),
+            type=updates.get("type", current.type),
+        )
+
+    transaction = TransactionRepository(db, tenant_id).update(transaction_id, **updates)
+    if transaction is None:
+        raise NotFoundError("Transaction not found")
+    db.commit()
+    return transaction
+
+
+def delete_transaction(db: Session, tenant_id: uuid.UUID, transaction_id: uuid.UUID) -> None:
+    """RN12: transactions are never physically deleted, only flagged."""
+    transaction = TransactionRepository(db, tenant_id).update(transaction_id, deleted=True)
+    if transaction is None:
+        raise NotFoundError("Transaction not found")
+    db.commit()
+
+
+def _validate_references(
+    db: Session,
+    tenant_id: uuid.UUID,
+    *,
+    bank_account_id: uuid.UUID,
+    category_id: uuid.UUID,
+    cost_center_id: uuid.UUID | None,
+    type: str,
+) -> None:
+    # Every FK is resolved through its tenant-scoped repository, never a raw
+    # session lookup, so a reference from another tenant is always 404.
+    account = AccountRepository(db, tenant_id).get(bank_account_id)
+    if account is None:
+        raise NotFoundError("Bank account not found")
+
+    category = CategoryRepository(db, tenant_id).get(category_id)
+    if category is None:
+        raise NotFoundError("Category not found")
+    if category.type != type:
+        raise ConflictError("Transaction type must match the category's type")
+
+    if cost_center_id is not None:
+        cost_center = CostCenterRepository(db, tenant_id).get(cost_center_id)
+        if cost_center is None:
+            raise NotFoundError("Cost center not found")
