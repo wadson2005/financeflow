@@ -1,0 +1,30 @@
+import { createBrowserRouter } from 'react-router-dom'
+import { AppShell } from '@/components/layout/AppShell'
+import { AccountsPage } from '@/pages/AccountsPage'
+import { CategoriesPage } from '@/pages/CategoriesPage'
+import { CostCentersPage } from '@/pages/CostCentersPage'
+import { DashboardPage } from '@/pages/DashboardPage'
+import { LoginPage } from '@/pages/LoginPage'
+import { SignupPage } from '@/pages/SignupPage'
+import { UsersPage } from '@/pages/UsersPage'
+import { ProtectedRoute } from './ProtectedRoute'
+
+export const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
+  { path: '/signup', element: <SignupPage /> },
+  {
+    element: <ProtectedRoute />,
+    children: [
+      {
+        element: <AppShell />,
+        children: [
+          { path: '/', element: <DashboardPage /> },
+          { path: '/accounts', element: <AccountsPage /> },
+          { path: '/categories', element: <CategoriesPage /> },
+          { path: '/cost-centers', element: <CostCentersPage /> },
+          { path: '/users', element: <UsersPage /> },
+        ],
+      },
+    ],
+  },
+])
