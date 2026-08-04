@@ -2,6 +2,7 @@ import { apiClient } from '@/lib/api-client'
 import type {
   CategoryType,
   RecurrenceFrequency,
+  TransactionImportResponse,
   TransactionListResponse,
   TransactionRead,
   TransactionStatus,
@@ -55,4 +56,29 @@ export async function updateTransaction(
 
 export async function deleteTransaction(id: string): Promise<void> {
   await apiClient.delete(`/transactions/${id}`)
+}
+
+export async function importTransactions(
+  transactions: TransactionPayload[],
+): Promise<TransactionImportResponse> {
+  const { data } = await apiClient.post<TransactionImportResponse>('/transactions/import', {
+    transactions,
+  })
+  return data
+}
+
+export async function exportExcel(params: ListTransactionsParams): Promise<Blob> {
+  const { data } = await apiClient.get('/transactions/export/excel', {
+    params,
+    responseType: 'blob',
+  })
+  return data
+}
+
+export async function exportPdf(params: ListTransactionsParams): Promise<Blob> {
+  const { data } = await apiClient.get('/transactions/export/pdf', {
+    params,
+    responseType: 'blob',
+  })
+  return data
 }

@@ -96,3 +96,50 @@ export type CashFlowResponse = {
   period_end: string
   points: CashFlowPoint[]
 }
+
+export type CategoryTotal = {
+  category_id: string
+  name: string
+  total: string
+}
+
+export type CounterpartyTotal = {
+  name: string
+  total: string
+}
+
+export type DashboardInsights = {
+  income_change_pct: string | null
+  expenses_change_pct: string | null
+  top_expense_category: CategoryTotal | null
+  top_client: CounterpartyTotal | null
+  top_supplier: CounterpartyTotal | null
+  period_start: string
+  period_end: string
+}
+
+export type AlertType = 'due_soon' | 'overdue' | 'negative_cash_flow' | 'unusual_expense'
+
+export type AlertRead = {
+  id: string
+  type: AlertType
+  reference_id: string | null
+  message: string
+  is_read: boolean
+  created_at: string
+}
+
+export type TransactionImportError = {
+  index: number
+  message: string
+}
+
+export type TransactionImportResponse = {
+  created: number
+  errors: TransactionImportError[]
+}
+
+export type AlertSettings = {
+  alert_email_enabled: boolean
+  alert_notify_email: string | null
+}

@@ -5,6 +5,7 @@ import { CategoriesPage } from '@/pages/CategoriesPage'
 import { CostCentersPage } from '@/pages/CostCentersPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { LoginPage } from '@/pages/LoginPage'
+import { SettingsPage } from '@/pages/SettingsPage'
 import { SignupPage } from '@/pages/SignupPage'
 import { TransactionsPage } from '@/pages/TransactionsPage'
 import { UsersPage } from '@/pages/UsersPage'
@@ -25,6 +26,7 @@ export const router = createBrowserRouter([
           { path: '/categories', element: <CategoriesPage /> },
           { path: '/cost-centers', element: <CostCentersPage /> },
           { path: '/users', element: <UsersPage /> },
+          { path: '/settings', element: <SettingsPage /> },
         ],
       },
     ],

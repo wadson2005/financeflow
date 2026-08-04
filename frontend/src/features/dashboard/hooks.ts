@@ -15,3 +15,10 @@ export function useCashFlow(params: DashboardParams) {
     queryFn: () => dashboardApi.getCashFlow(params),
   })
 }
+
+export function useInsights(params: DashboardParams) {
+  return useQuery({
+    queryKey: ['dashboard', 'insights', params],
+    queryFn: () => dashboardApi.getInsights(params),
+  })
+}

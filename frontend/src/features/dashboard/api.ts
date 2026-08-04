@@ -1,5 +1,5 @@
 import { apiClient } from '@/lib/api-client'
-import type { CashFlowResponse, DashboardSummary } from '@/types/api'
+import type { CashFlowResponse, DashboardInsights, DashboardSummary } from '@/types/api'
 
 export type DashboardParams = {
   date_from?: string
@@ -13,5 +13,10 @@ export async function getSummary(params: DashboardParams): Promise<DashboardSumm
 
 export async function getCashFlow(params: DashboardParams): Promise<CashFlowResponse> {
   const { data } = await apiClient.get<CashFlowResponse>('/dashboard/cash-flow', { params })
+  return data
+}
+
+export async function getInsights(params: DashboardParams): Promise<DashboardInsights> {
+  const { data } = await apiClient.get<DashboardInsights>('/dashboard/insights', { params })
   return data
 }

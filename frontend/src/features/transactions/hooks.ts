@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { downloadBlob } from '@/lib/download'
 import * as transactionsApi from './api'
 import type { ListTransactionsParams, TransactionPayload } from './api'
 
@@ -34,5 +35,27 @@ export function useDeleteTransaction() {
   return useMutation({
     mutationFn: transactionsApi.deleteTransaction,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [QUERY_KEY] }),
+  })
+}
+
+export function useImportTransactions() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: transactionsApi.importTransactions,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [QUERY_KEY] }),
+  })
+}
+
+export function useExportExcel() {
+  return useMutation({
+    mutationFn: transactionsApi.exportExcel,
+    onSuccess: (blob) => downloadBlob(blob, 'lancamentos.xlsx'),
+  })
+}
+
+export function useExportPdf() {
+  return useMutation({
+    mutationFn: transactionsApi.exportPdf,
+    onSuccess: (blob) => downloadBlob(blob, 'resumo-financeiro.pdf'),
   })
 }

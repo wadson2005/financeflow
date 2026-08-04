@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, FileText, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -22,8 +22,14 @@ import {
 import { useAccounts } from '@/features/accounts/hooks'
 import { useCategories } from '@/features/categories/hooks'
 import { useCostCenters } from '@/features/cost-centers/hooks'
+import { ImportCsvDialog } from '@/features/transactions/components/ImportCsvDialog'
 import { TransactionFormDialog } from '@/features/transactions/components/TransactionFormDialog'
-import { useDeleteTransaction, useTransactions } from '@/features/transactions/hooks'
+import {
+  useDeleteTransaction,
+  useExportExcel,
+  useExportPdf,
+  useTransactions,
+} from '@/features/transactions/hooks'
 import { transactionStatusLabels, transactionTypeLabels } from '@/features/transactions/schemas'
 import { getErrorMessage } from '@/lib/api-error'
 import { getPeriodRange, periodPresetLabels, type PeriodPreset } from '@/lib/date-periods'
@@ -55,10 +61,11 @@ export function TransactionsPage() {
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState<TransactionRead | null>(null)
+  const [importDialogOpen, setImportDialogOpen] = useState(false)
 
   const dateRange = period !== NO_FILTER ? getPeriodRange(period) : null
 
-  const { data, isLoading } = useTransactions({
+  const filterParams = {
     date_from: dateRange?.dateFrom,
     date_to: dateRange?.dateTo,
     bank_account_id: bankAccountId !== NO_FILTER ? bankAccountId : undefined,
@@ -66,9 +73,11 @@ export function TransactionsPage() {
     cost_center_id: costCenterId !== NO_FILTER ? costCenterId : undefined,
     status: status !== NO_FILTER ? status : undefined,
     search: search || undefined,
-    limit: PAGE_SIZE,
-    offset,
-  })
+  }
+
+  const { data, isLoading } = useTransactions({ ...filterParams, limit: PAGE_SIZE, offset })
+  const exportExcel = useExportExcel()
+  const exportPdf = useExportPdf()
 
   const categoryById = new Map((categories ?? []).map((c) => [c.id, c]))
   const accountById = new Map((accounts ?? []).map((a) => [a.id, a]))
@@ -108,12 +117,44 @@ export function TransactionsPage() {
     <div className="flex flex-col gap-4 p-6">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Lançamentos</h1>
-        {canWrite && (
-          <Button onClick={openCreateDialog}>
-            <Plus className="size-4" />
-            Novo lançamento
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            disabled={exportExcel.isPending}
+            onClick={() =>
+              exportExcel.mutate(filterParams, {
+                onError: (error) => toast.error(getErrorMessage(error)),
+              })
+            }
+          >
+            <Download className="size-4" />
+            Excel
           </Button>
-        )}
+          <Button
+            variant="outline"
+            disabled={exportPdf.isPending}
+            onClick={() =>
+              exportPdf.mutate(filterParams, {
+                onError: (error) => toast.error(getErrorMessage(error)),
+              })
+            }
+          >
+            <FileText className="size-4" />
+            PDF
+          </Button>
+          {canWrite && (
+            <>
+              <Button variant="outline" onClick={() => setImportDialogOpen(true)}>
+                <Upload className="size-4" />
+                Importar CSV
+              </Button>
+              <Button onClick={openCreateDialog}>
+                <Plus className="size-4" />
+                Novo lançamento
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -305,6 +346,7 @@ export function TransactionsPage() {
         onOpenChange={setDialogOpen}
         transaction={editingTransaction}
       />
+      <ImportCsvDialog open={importDialogOpen} onOpenChange={setImportDialogOpen} />
     </div>
   )
 }

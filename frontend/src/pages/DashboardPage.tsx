@@ -7,7 +7,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { AlertsPanel } from '@/features/alerts/components/AlertsPanel'
 import { CashFlowChart } from '@/features/dashboard/components/CashFlowChart'
+import { InsightsPanel } from '@/features/dashboard/components/InsightsPanel'
 import { useCashFlow, useDashboardSummary } from '@/features/dashboard/hooks'
 import { getPeriodRange, periodPresetLabels, type PeriodPreset } from '@/lib/date-periods'
 
@@ -31,15 +33,10 @@ function StatTile({ label, value }: { label: string; value: string }) {
 export function DashboardPage() {
   const [preset, setPreset] = useState<PeriodPreset>('this-month')
   const { dateFrom, dateTo } = getPeriodRange(preset)
+  const params = { date_from: dateFrom, date_to: dateTo }
 
-  const { data: summary, isLoading: summaryLoading } = useDashboardSummary({
-    date_from: dateFrom,
-    date_to: dateTo,
-  })
-  const { data: cashFlow, isLoading: cashFlowLoading } = useCashFlow({
-    date_from: dateFrom,
-    date_to: dateTo,
-  })
+  const { data: summary, isLoading: summaryLoading } = useDashboardSummary(params)
+  const { data: cashFlow, isLoading: cashFlowLoading } = useCashFlow(params)
 
   return (
     <div className="flex flex-col gap-4 p-6">
@@ -78,20 +75,27 @@ export function DashboardPage() {
         />
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base font-medium">Fluxo de caixa</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {cashFlowLoading || !cashFlow ? (
-            <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
-              Carregando...
-            </div>
-          ) : (
-            <CashFlowChart points={cashFlow.points} />
-          )}
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-base font-medium">Fluxo de caixa</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {cashFlowLoading || !cashFlow ? (
+              <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+                Carregando...
+              </div>
+            ) : (
+              <CashFlowChart points={cashFlow.points} />
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="flex flex-col gap-4">
+          <InsightsPanel params={params} />
+          <AlertsPanel />
+        </div>
+      </div>
     </div>
   )
 }
