@@ -91,4 +91,4 @@ SaaS multi-tenant real: uma única instância atende múltiplas empresas, com is
 
 ## Roadmap
 
-O cronograma completo por fases está em [`docs/01-discovery.md`](docs/01-discovery.md#13-cronograma-de-desenvolvimento-por-fases). Estado atual: **Fase 0 (setup) e Fase 1 (fundação multi-tenant) em desenvolvimento.**
+O cronograma completo por fases está em [`docs/01-discovery.md`](docs/01-discovery.md#13-cronograma-de-desenvolvimento-por-fases). Estado atual: **Fases 0 a 2 concluídas** (setup, fundação multi-tenant, e núcleo financeiro — lançamentos e dashboard). Próxima: Fase 3 (indicadores inteligentes, alertas, importação/exportação).

@@ -1,9 +1,10 @@
-import { LayoutDashboard, Landmark, Tags, Wallet, Users } from 'lucide-react'
+import { ArrowLeftRight, LayoutDashboard, Landmark, Tags, Wallet, Users } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 
 const navItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/transactions', label: 'Lançamentos', icon: ArrowLeftRight },
   { to: '/accounts', label: 'Contas bancárias', icon: Landmark },
   { to: '/categories', label: 'Categorias', icon: Tags },
   { to: '/cost-centers', label: 'Centros de custo', icon: Wallet },

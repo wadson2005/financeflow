@@ -1,0 +1,17 @@
+import { apiClient } from '@/lib/api-client'
+import type { CashFlowResponse, DashboardSummary } from '@/types/api'
+
+export type DashboardParams = {
+  date_from?: string
+  date_to?: string
+}
+
+export async function getSummary(params: DashboardParams): Promise<DashboardSummary> {
+  const { data } = await apiClient.get<DashboardSummary>('/dashboard/summary', { params })
+  return data
+}
+
+export async function getCashFlow(params: DashboardParams): Promise<CashFlowResponse> {
+  const { data } = await apiClient.get<CashFlowResponse>('/dashboard/cash-flow', { params })
+  return data
+}

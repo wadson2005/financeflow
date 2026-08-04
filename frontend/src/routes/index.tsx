@@ -6,6 +6,7 @@ import { CostCentersPage } from '@/pages/CostCentersPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { SignupPage } from '@/pages/SignupPage'
+import { TransactionsPage } from '@/pages/TransactionsPage'
 import { UsersPage } from '@/pages/UsersPage'
 import { ProtectedRoute } from './ProtectedRoute'
 
@@ -19,6 +20,7 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { path: '/', element: <DashboardPage /> },
+          { path: '/transactions', element: <TransactionsPage /> },
           { path: '/accounts', element: <AccountsPage /> },
           { path: '/categories', element: <CategoriesPage /> },
           { path: '/cost-centers', element: <CostCentersPage /> },
