@@ -95,6 +95,10 @@ O cronograma completo por fases está em [`docs/01-discovery.md`](docs/01-discov
 
 **Estado atual: Fases 0 a 3 concluídas** (setup, fundação multi-tenant, núcleo financeiro, e diferenciais — indicadores inteligentes, alertas com e-mail, importação CSV e exportação Excel/PDF). O desenvolvimento foi pausado neste ponto — Fases 4 a 6 (polimento visual, deploy e material de portfólio) permanecem como roadmap futuro, não implementadas.
 
+## Sobre o desenvolvimento deste projeto
+
+Este projeto foi desenvolvido com apoio de ferramentas de IA (Claude) como assistente de codificação. A IA foi usada para acelerar a escrita de código e sugerir implementações; cada sugestão foi pesquisada e validada por mim antes de ser aceita, da mesma forma como eu usaria documentação oficial ou Stack Overflow — como parte do processo de aprendizado, não como substituto do entendimento técnico. Entendo a arquitetura, as decisões de design e o funcionamento do código deste repositório, e estou apto a explicá-lo e estendê-lo.
+
 ## Licença
 
 Distribuído sob a licença [Apache 2.0](LICENSE).
