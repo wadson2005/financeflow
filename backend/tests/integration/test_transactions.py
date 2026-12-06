@@ -271,3 +271,80 @@ class TestTransactionsListFiltersAndPagination:
         assert first_page["total"] == 3
         assert len(first_page["items"]) == 2
         assert len(second_page["items"]) == 1
+
+
+class TestRecurrence:
+    def _payload(self, client: AuthedClient, **overrides: object) -> dict[str, object]:
+        return {
+            "bank_account_id": _create_account(client),
+            "category_id": _create_category(client, "Aluguel", "expense"),
+            "type": "expense",
+            "amount": "1000.00",
+            "description": "Aluguel",
+            "due_date": "2027-01-31",
+            **overrides,
+        }
+
+    def _due_dates(self, client: AuthedClient) -> list[str]:
+        items = client.get("/api/v1/transactions", params={"limit": 200}).json()["items"]
+        return sorted(item["due_date"] for item in items)
+
+    def test_monthly_series_clamps_to_month_end(self, admin_client: AuthedClient) -> None:
+        resp = admin_client.post(
+            "/api/v1/transactions",
+            json=self._payload(admin_client, recurrence="monthly", recurrence_count=4),
+        )
+        assert resp.status_code == 201
+        assert resp.json()["due_date"] == "2027-01-31"
+        assert self._due_dates(admin_client) == [
+            "2027-01-31",
+            "2027-02-28",
+            "2027-03-31",
+            "2027-04-30",
+        ]
+
+    def test_weekly_series(self, admin_client: AuthedClient) -> None:
+        admin_client.post(
+            "/api/v1/transactions",
+            json=self._payload(
+                admin_client, due_date="2027-01-01", recurrence="weekly", recurrence_count=3
+            ),
+        )
+        assert self._due_dates(admin_client) == ["2027-01-01", "2027-01-08", "2027-01-15"]
+
+    def test_future_occurrences_are_pending(self, admin_client: AuthedClient) -> None:
+        admin_client.post(
+            "/api/v1/transactions",
+            json=self._payload(
+                admin_client,
+                status="paid",
+                paid_date="2027-01-31",
+                recurrence="monthly",
+                recurrence_count=2,
+            ),
+        )
+        items = admin_client.get("/api/v1/transactions").json()["items"]
+        by_date = {item["due_date"]: item for item in items}
+        assert by_date["2027-01-31"]["status"] == "paid"
+        assert by_date["2027-02-28"]["status"] == "pending"
+        assert by_date["2027-02-28"]["paid_date"] is None
+
+    def test_recurrence_without_count_creates_one(self, admin_client: AuthedClient) -> None:
+        admin_client.post(
+            "/api/v1/transactions", json=self._payload(admin_client, recurrence="monthly")
+        )
+        assert len(self._due_dates(admin_client)) == 1
+
+    def test_count_requires_recurrence(self, admin_client: AuthedClient) -> None:
+        resp = admin_client.post(
+            "/api/v1/transactions", json=self._payload(admin_client, recurrence_count=3)
+        )
+        assert resp.status_code == 422
+
+    def test_count_bounds(self, admin_client: AuthedClient) -> None:
+        for count in (1, 61):
+            resp = admin_client.post(
+                "/api/v1/transactions",
+                json=self._payload(admin_client, recurrence="monthly", recurrence_count=count),
+            )
+            assert resp.status_code == 422, count

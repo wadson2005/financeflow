@@ -2,6 +2,24 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo, agrupadas por fase do [roadmap](docs/01-discovery.md#13-cronograma-de-desenvolvimento-por-fases).
 
+## [Fase 4] — Fechamento do MVP
+
+### Adicionado
+- Configurações da empresa (`GET/PATCH /settings/company`): nome, moeda (BRL, USD, EUR) e mês de início do ano fiscal. Leitura para todos os papéis, edição só para admin. Os valores em todo o frontend passam a usar a moeda da empresa.
+- Tela "Meu perfil": nome, e-mail, foto (URL) e troca de senha. Trocar senha ou e-mail exige a senha atual.
+- Lançamentos recorrentes: ao criar um lançamento semanal ou mensal, informa-se o número de ocorrências (2 a 60) e as futuras são geradas como pendentes. Vencimentos no fim do mês são ajustados (31/01 → 28/02).
+- Gráfico de receitas e despesas por categoria no dashboard (`GET /dashboard/by-category`).
+- Botão "marcar como pago" direto na tabela de lançamentos.
+- Menu de navegação para celular e ajustes de layout para telas pequenas.
+- Logs de login (sucesso e falha), cadastro, criação/edição/exclusão de lançamentos, importação CSV e alteração de configurações, sem dados sensíveis (RNF09/RNF12).
+
+### Corrigido
+- Seletores exibiam o valor interno (ex.: `this-month` ou o UUID da conta) em vez do rótulo da opção.
+- Dashboard e alertas não eram atualizados após criar, editar ou excluir um lançamento.
+- Datas dos filtros de período eram calculadas em UTC e podiam cair no dia anterior em fusos a leste de UTC.
+- Removido TODO esquecido em `category_service`: a inativação de categoria (RN05) é sempre permitida e os lançamentos vinculados mantêm a referência.
+- Testes do frontend falhavam no Node 25+ por causa do `localStorage` experimental do Node.
+
 ## [Fase 3] — Diferenciais
 
 ### Adicionado

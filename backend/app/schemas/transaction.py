@@ -2,10 +2,12 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models.category import CategoryType
 from app.models.transaction import RecurrenceFrequency, TransactionStatus
+
+MAX_RECURRENCE_OCCURRENCES = 60
 
 
 class TransactionCreate(BaseModel):
@@ -22,6 +24,15 @@ class TransactionCreate(BaseModel):
     paid_date: date | None = None
     status: TransactionStatus = TransactionStatus.PENDING
     recurrence: RecurrenceFrequency | None = None
+    # How many occurrences to create, including this one, when `recurrence`
+    # is set. Future occurrences are generated up front as pending entries.
+    recurrence_count: int | None = Field(default=None, ge=2, le=MAX_RECURRENCE_OCCURRENCES)
+
+    @model_validator(mode="after")
+    def _count_requires_recurrence(self) -> "TransactionCreate":
+        if self.recurrence_count is not None and self.recurrence is None:
+            raise ValueError("recurrence_count requires recurrence")
+        return self
 
 
 class TransactionUpdate(BaseModel):

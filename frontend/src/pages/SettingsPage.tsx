@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { CompanySettingsCard } from '@/features/settings/components/CompanySettingsCard'
 import { useAlertSettings, useUpdateAlertSettings } from '@/features/settings/hooks'
 import { getErrorMessage } from '@/lib/api-error'
 
@@ -59,54 +60,58 @@ export function SettingsPage() {
   })
 
   return (
-    <div className="flex flex-col gap-4 p-6">
+    <div className="flex flex-col gap-4 p-4 sm:p-6">
       <h1 className="text-xl font-semibold">Configurações</h1>
 
-      <Card className="max-w-lg">
-        <CardHeader>
-          <CardTitle className="text-base font-medium">Alertas por e-mail</CardTitle>
-          <CardDescription>
-            Receba um e-mail quando um alerta crítico (conta vencida ou fluxo de caixa projetado
-            negativo) for identificado.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <p className="text-sm text-muted-foreground">Carregando...</p>
-          ) : (
-            <form onSubmit={onSubmit} className="flex flex-col gap-4">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="alertEmailEnabled">Ativar notificações por e-mail</Label>
-                <Controller
-                  control={control}
-                  name="alertEmailEnabled"
-                  render={({ field }) => (
-                    <Switch
-                      id="alertEmailEnabled"
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  )}
-                />
-              </div>
+      <div className="grid max-w-4xl grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <CompanySettingsCard />
 
-              {emailEnabled && (
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="alertNotifyEmail">E-mail para notificações</Label>
-                  <Input id="alertNotifyEmail" type="email" {...register('alertNotifyEmail')} />
-                  {errors.alertNotifyEmail && (
-                    <p className="text-sm text-destructive">{errors.alertNotifyEmail.message}</p>
-                  )}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base font-medium">Alertas por e-mail</CardTitle>
+            <CardDescription>
+              Receba um e-mail quando um alerta crítico (conta vencida ou fluxo de caixa projetado
+              negativo) for identificado.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <p className="text-sm text-muted-foreground">Carregando...</p>
+            ) : (
+              <form onSubmit={onSubmit} className="flex flex-col gap-4">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="alertEmailEnabled">Ativar notificações por e-mail</Label>
+                  <Controller
+                    control={control}
+                    name="alertEmailEnabled"
+                    render={({ field }) => (
+                      <Switch
+                        id="alertEmailEnabled"
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    )}
+                  />
                 </div>
-              )}
 
-              <Button type="submit" disabled={updateSettings.isPending} className="self-start">
-                {updateSettings.isPending ? 'Salvando...' : 'Salvar'}
-              </Button>
-            </form>
-          )}
-        </CardContent>
-      </Card>
+                {emailEnabled && (
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="alertNotifyEmail">E-mail para notificações</Label>
+                    <Input id="alertNotifyEmail" type="email" {...register('alertNotifyEmail')} />
+                    {errors.alertNotifyEmail && (
+                      <p className="text-sm text-destructive">{errors.alertNotifyEmail.message}</p>
+                    )}
+                  </div>
+                )}
+
+                <Button type="submit" disabled={updateSettings.isPending} className="self-start">
+                  {updateSettings.isPending ? 'Salvando...' : 'Salvar'}
+                </Button>
+              </form>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }

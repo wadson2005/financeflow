@@ -1,11 +1,13 @@
+import calendar
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.logging import get_logger
 from app.errors import ConflictError, NotFoundError
-from app.models.transaction import Transaction, TransactionStatus
+from app.models.transaction import RecurrenceFrequency, Transaction, TransactionStatus
 from app.repositories.account_repository import AccountRepository
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.cost_center_repository import CostCenterRepository
@@ -17,6 +19,8 @@ from app.schemas.transaction import (
     TransactionImportResponse,
     TransactionUpdate,
 )
+
+logger = get_logger(__name__)
 
 
 def list_transactions(
@@ -53,10 +57,35 @@ def get_transaction(db: Session, tenant_id: uuid.UUID, transaction_id: uuid.UUID
     return transaction
 
 
+def _add_months(value: date, months: int) -> date:
+    """Same day N months later, clamped to the month's last day (Jan 31 + 1
+    month -> Feb 28/29), so a monthly series never skips a month."""
+    month_index = value.month - 1 + months
+    year, month = value.year + month_index // 12, month_index % 12 + 1
+    day = min(value.day, calendar.monthrange(year, month)[1])
+    return date(year, month, day)
+
+
+def _occurrence_date(start: date, frequency: RecurrenceFrequency, index: int) -> date:
+    if frequency == RecurrenceFrequency.WEEKLY:
+        return start + timedelta(weeks=index)
+    return _add_months(start, index)
+
+
 def create_transaction(
-    db: Session, tenant_id: uuid.UUID, user_id: uuid.UUID, data: TransactionCreate
+    db: Session,
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    data: TransactionCreate,
+    *,
+    commit: bool = True,
 ) -> Transaction:
+    """Creates the transaction and, for a recurring one with
+    `recurrence_count`, its future occurrences as pending entries (there is
+    no scheduler, so the series is materialized up front). Returns the first
+    occurrence."""
     payload = data.model_dump()
+    occurrences = payload.pop("recurrence_count") or 1
     _validate_references(
         db,
         tenant_id,
@@ -66,8 +95,26 @@ def create_transaction(
         type=payload["type"],
     )
 
-    transaction = TransactionRepository(db, tenant_id).create(created_by=user_id, **payload)
-    db.commit()
+    repo = TransactionRepository(db, tenant_id)
+    transaction = repo.create(created_by=user_id, **payload)
+    for index in range(1, occurrences):
+        repo.create(
+            created_by=user_id,
+            **{
+                **payload,
+                "due_date": _occurrence_date(payload["due_date"], payload["recurrence"], index),
+                "status": TransactionStatus.PENDING,
+                "paid_date": None,
+            },
+        )
+    if commit:
+        db.commit()
+        logger.info(
+            "Transaction created tenant=%s id=%s occurrences=%d",
+            tenant_id,
+            transaction.id,
+            occurrences,
+        )
     return transaction
 
 
@@ -92,6 +139,9 @@ def update_transaction(
     if transaction is None:
         raise NotFoundError("Transaction not found")
     db.commit()
+    logger.info(
+        "Transaction updated tenant=%s id=%s fields=%s", tenant_id, transaction_id, sorted(updates)
+    )
     return transaction
 
 
@@ -107,7 +157,8 @@ def import_transactions(
 
     for index, item in enumerate(data.transactions):
         try:
-            create_transaction(db, tenant_id, user_id, item)
+            create_transaction(db, tenant_id, user_id, item, commit=False)
+            db.commit()
             created += 1
         except (NotFoundError, ConflictError) as exc:
             db.rollback()
@@ -118,6 +169,15 @@ def import_transactions(
                 TransactionImportError(index=index, message="Erro ao salvar o lançamento")
             )
 
+    logger.info(
+        "Transactions imported tenant=%s created=%d failed=%d", tenant_id, created, len(errors)
+    )
+    if errors:
+        logger.warning(
+            "Import errors tenant=%s: %s",
+            tenant_id,
+            "; ".join(f"#{e.index}: {e.message}" for e in errors[:20]),
+        )
     return TransactionImportResponse(created=created, errors=errors)
 
 
@@ -127,6 +187,7 @@ def delete_transaction(db: Session, tenant_id: uuid.UUID, transaction_id: uuid.U
     if transaction is None:
         raise NotFoundError("Transaction not found")
     db.commit()
+    logger.info("Transaction deleted tenant=%s id=%s", tenant_id, transaction_id)
 
 
 def _validate_references(

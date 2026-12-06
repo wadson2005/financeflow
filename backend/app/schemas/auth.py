@@ -1,5 +1,6 @@
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.schemas.settings import SupportedCurrency
 from app.schemas.user import UserRead
 
 
@@ -7,7 +8,7 @@ class SignupRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     company_name: str = Field(min_length=1, max_length=120)
-    currency: str = Field(default="BRL", min_length=3, max_length=3)
+    currency: SupportedCurrency = "BRL"
     admin_name: str = Field(min_length=1, max_length=120)
     email: EmailStr
     password: str = Field(min_length=8, max_length=72)

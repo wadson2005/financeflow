@@ -101,3 +101,67 @@ class TestCashFlow:
         assert points[0]["date"] == "2026-08-20"
         assert points[0]["expenses"] == "300.00"
         assert points[0]["net"] == "-300.00"
+
+
+class TestCategoryBreakdown:
+    def test_groups_paid_transactions_by_category(self, admin_client: AuthedClient) -> None:
+        account_id = _create_account(admin_client)
+        vendas = _create_category(admin_client, "Vendas", "income")
+        aluguel = _create_category(admin_client, "Aluguel", "expense")
+        luz = _create_category(admin_client, "Luz", "expense")
+
+        def tx(category_id: str, type_: str, amount: str, status: str = "paid") -> None:
+            resp = admin_client.post(
+                "/api/v1/transactions",
+                json={
+                    "bank_account_id": account_id,
+                    "category_id": category_id,
+                    "type": type_,
+                    "amount": amount,
+                    "description": "x",
+                    "due_date": "2026-08-10",
+                    "status": status,
+                },
+            )
+            assert resp.status_code == 201
+
+        tx(vendas, "income", "300.00")
+        tx(vendas, "income", "200.00")
+        tx(aluguel, "expense", "1000.00")
+        tx(luz, "expense", "150.00")
+        tx(luz, "expense", "999.00", status="pending")  # not realized: excluded
+
+        resp = admin_client.get(
+            "/api/v1/dashboard/by-category",
+            params={"date_from": "2026-08-01", "date_to": "2026-08-31"},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert [(i["name"], Decimal(i["total"])) for i in body["income"]] == [
+            ("Vendas", Decimal("500.00"))
+        ]
+        assert [(i["name"], Decimal(i["total"])) for i in body["expenses"]] == [
+            ("Aluguel", Decimal("1000.00")),
+            ("Luz", Decimal("150.00")),
+        ]
+
+    def test_is_tenant_scoped(self, tenant_a: AuthedClient, tenant_b: AuthedClient) -> None:
+        account_id = _create_account(tenant_a)
+        vendas = _create_category(tenant_a, "Vendas", "income")
+        tenant_a.post(
+            "/api/v1/transactions",
+            json={
+                "bank_account_id": account_id,
+                "category_id": vendas,
+                "type": "income",
+                "amount": "10.00",
+                "description": "x",
+                "due_date": "2026-08-10",
+                "status": "paid",
+            },
+        )
+        body = tenant_b.get(
+            "/api/v1/dashboard/by-category",
+            params={"date_from": "2026-08-01", "date_to": "2026-08-31"},
+        ).json()
+        assert body["income"] == [] and body["expenses"] == []

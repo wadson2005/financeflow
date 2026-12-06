@@ -1,4 +1,15 @@
-import { ChevronLeft, ChevronRight, Download, FileText, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import {
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileText,
+  Pencil,
+  Plus,
+  Repeat,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -28,9 +39,11 @@ import {
   useDeleteTransaction,
   useExportExcel,
   useExportPdf,
+  useMarkTransactionPaid,
   useTransactions,
 } from '@/features/transactions/hooks'
 import { transactionStatusLabels, transactionTypeLabels } from '@/features/transactions/schemas'
+import { useFormatCurrency } from '@/features/settings/hooks'
 import { getErrorMessage } from '@/lib/api-error'
 import { getPeriodRange, periodPresetLabels, type PeriodPreset } from '@/lib/date-periods'
 import { useCanWrite } from '@/lib/permissions'
@@ -40,16 +53,14 @@ const PAGE_SIZE = 20
 const NO_FILTER = '__all__'
 type PeriodFilter = PeriodPreset | typeof NO_FILTER
 
-function formatCurrency(value: string) {
-  return Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-}
-
 export function TransactionsPage() {
   const canWrite = useCanWrite()
+  const formatCurrency = useFormatCurrency()
   const { data: accounts } = useAccounts()
   const { data: categories } = useCategories()
   const { data: costCenters } = useCostCenters()
   const deleteTransaction = useDeleteTransaction()
+  const markPaid = useMarkTransactionPaid()
 
   const [period, setPeriod] = useState<PeriodFilter>(NO_FILTER)
   const [bankAccountId, setBankAccountId] = useState(NO_FILTER)
@@ -109,15 +120,22 @@ export function TransactionsPage() {
     })
   }
 
+  const handleMarkPaid = (transaction: TransactionRead) => {
+    markPaid.mutate(transaction.id, {
+      onSuccess: () => toast.success('Lançamento marcado como pago'),
+      onError: (error) => toast.error(getErrorMessage(error)),
+    })
+  }
+
   const total = data?.total ?? 0
   const hasNextPage = offset + PAGE_SIZE < total
   const hasPrevPage = offset > 0
 
   return (
-    <div className="flex flex-col gap-4 p-6">
-      <div className="flex items-center justify-between">
+    <div className="flex flex-col gap-4 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">Lançamentos</h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             disabled={exportExcel.isPending}
@@ -162,7 +180,7 @@ export function TransactionsPage() {
           placeholder="Buscar por descrição ou cliente/fornecedor..."
           value={search}
           onChange={(e) => resetFiltersAndPage(setSearch)(e.target.value)}
-          className="w-64"
+          className="w-full sm:w-64"
         />
 
         <Select value={period} onValueChange={resetFiltersAndPage(setPeriod)}>
@@ -248,7 +266,7 @@ export function TransactionsPage() {
               <TableHead>Vencimento</TableHead>
               <TableHead>Valor</TableHead>
               <TableHead>Status</TableHead>
-              {canWrite && <TableHead className="w-24" />}
+              {canWrite && <TableHead className="w-32" />}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -268,7 +286,17 @@ export function TransactionsPage() {
             )}
             {data?.items.map((transaction) => (
               <TableRow key={transaction.id}>
-                <TableCell className="font-medium">{transaction.description}</TableCell>
+                <TableCell className="font-medium">
+                  <span className="inline-flex items-center gap-1.5">
+                    {transaction.description}
+                    {transaction.recurrence && (
+                      <Repeat
+                        className="size-3.5 text-muted-foreground"
+                        aria-label="Recorrente"
+                      />
+                    )}
+                  </span>
+                </TableCell>
                 <TableCell>{transactionTypeLabels[transaction.type]}</TableCell>
                 <TableCell>{categoryById.get(transaction.category_id)?.name ?? '—'}</TableCell>
                 <TableCell>{accountById.get(transaction.bank_account_id)?.name ?? '—'}</TableCell>
@@ -280,7 +308,9 @@ export function TransactionsPage() {
                 <TableCell>{transaction.due_date.split('-').reverse().join('/')}</TableCell>
                 <TableCell
                   className={
-                    transaction.type === 'income' ? 'text-emerald-600' : 'text-destructive'
+                    transaction.type === 'income'
+                      ? 'whitespace-nowrap text-emerald-600 tabular-nums'
+                      : 'whitespace-nowrap text-destructive tabular-nums'
                   }
                 >
                   {transaction.type === 'income' ? '+' : '-'}
@@ -293,6 +323,18 @@ export function TransactionsPage() {
                 </TableCell>
                 {canWrite && (
                   <TableCell className="flex justify-end gap-1">
+                    {transaction.status === 'pending' && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Marcar como pago"
+                        title="Marcar como pago"
+                        disabled={markPaid.isPending}
+                        onClick={() => handleMarkPaid(transaction)}
+                      >
+                        <CheckCircle2 className="size-4" />
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="icon-sm"

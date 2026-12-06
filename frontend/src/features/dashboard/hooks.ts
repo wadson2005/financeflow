@@ -22,3 +22,10 @@ export function useInsights(params: DashboardParams) {
     queryFn: () => dashboardApi.getInsights(params),
   })
 }
+
+export function useCategoryBreakdown(params: DashboardParams) {
+  return useQuery({
+    queryKey: ['dashboard', 'by-category', params],
+    queryFn: () => dashboardApi.getCategoryBreakdown(params),
+  })
+}

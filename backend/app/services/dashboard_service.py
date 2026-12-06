@@ -13,6 +13,8 @@ from app.repositories.transaction_repository import TransactionRepository
 from app.schemas.dashboard import (
     CashFlowPoint,
     CashFlowResponse,
+    CategoryBreakdown,
+    CategoryBreakdownItem,
     CategoryTotal,
     CounterpartyTotal,
     DashboardInsights,
@@ -229,6 +231,42 @@ def get_insights(
         top_supplier=_top_counterparty(
             db, tenant_id, period_start, period_end, CategoryType.EXPENSE
         ),
+        period_start=period_start,
+        period_end=period_end,
+    )
+
+
+def _totals_by_category(
+    db: Session, tenant_id: uuid.UUID, period_start: date, period_end: date, type_: CategoryType
+) -> list[CategoryBreakdownItem]:
+    stmt = (
+        select(Category.id, Category.name, func.sum(Transaction.amount).label("total"))
+        .join(Category, Category.id == Transaction.category_id)
+        .where(
+            Transaction.tenant_id == tenant_id,
+            Transaction.deleted.is_(False),
+            Transaction.type == type_,
+            Transaction.status == TransactionStatus.PAID,
+            Transaction.due_date >= period_start,
+            Transaction.due_date <= period_end,
+        )
+        .group_by(Category.id, Category.name)
+        .order_by(func.sum(Transaction.amount).desc())
+    )
+    return [
+        CategoryBreakdownItem(category_id=row.id, name=row.name, total=row.total)
+        for row in db.execute(stmt).all()
+    ]
+
+
+def get_category_breakdown(
+    db: Session, tenant_id: uuid.UUID, *, date_from: date | None, date_to: date | None
+) -> CategoryBreakdown:
+    """RF10: paid (realized) totals per category, consistent with get_summary."""
+    period_start, period_end = _resolve_period(date_from, date_to)
+    return CategoryBreakdown(
+        income=_totals_by_category(db, tenant_id, period_start, period_end, CategoryType.INCOME),
+        expenses=_totals_by_category(db, tenant_id, period_start, period_end, CategoryType.EXPENSE),
         period_start=period_start,
         period_end=period_end,
     )

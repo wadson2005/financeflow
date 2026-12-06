@@ -6,8 +6,15 @@ export const periodPresetLabels: Record<PeriodPreset, string> = {
   'last-3-months': 'Últimos 3 meses',
 }
 
+/** YYYY-MM-DD in the browser's local time (toISOString would shift to UTC). */
 function toISODate(d: Date): string {
-  return d.toISOString().slice(0, 10)
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${month}-${day}`
+}
+
+export function todayIso(): string {
+  return toISODate(new Date())
 }
 
 export function getPeriodRange(preset: PeriodPreset): { dateFrom: string; dateTo: string } {
