@@ -75,8 +75,14 @@ systemctl daemon-reload
 systemctl enable financeflow-api.service >/dev/null
 
 echo "==> nginx site"
-install -m 644 "$HERE/nginx-financeflow.conf" /etc/nginx/sites-available/financeflow
-# Don't clobber the certbot-managed copy on re-runs.
+install -m 644 "$HERE/nginx-security-headers.conf" /etc/nginx/snippets/financeflow-security-headers.conf
+# Only on first install: certbot edits this file in place to add HTTPS, and
+# overwriting it on a re-run would silently drop the TLS config.
+if [ ! -e /etc/nginx/sites-available/financeflow ]; then
+  install -m 644 "$HERE/nginx-financeflow.conf" /etc/nginx/sites-available/financeflow
+else
+  echo "    site config exists (possibly certbot-managed), kept as is"
+fi
 [ -e /etc/nginx/sites-enabled/financeflow ] || ln -s /etc/nginx/sites-available/financeflow /etc/nginx/sites-enabled/financeflow
 nginx -t && systemctl reload nginx
 

@@ -21,7 +21,13 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 echo "==> Building frontend ($SHA)"
-(cd frontend && pnpm install --frozen-lockfile --silent && VITE_API_BASE_URL=/api/v1 pnpm build >/dev/null)
+# The API URL comes from frontend/.env.production. Don't pass it as an env var
+# here: Git Bash on Windows rewrites "/api/v1" into "C:/Program Files/Git/api/v1".
+(cd frontend && pnpm install --frozen-lockfile --silent && env -u VITE_API_BASE_URL pnpm build >/dev/null)
+if grep -rqE 'Program Files|localhost:8000' frontend/dist/assets/*.js; then
+  echo "Build has a wrong API base URL baked in (expected /api/v1); aborting." >&2
+  exit 1
+fi
 tar -czf "$WORK/frontend.tgz" -C frontend/dist .
 
 echo "==> Packaging backend"
