@@ -19,6 +19,8 @@ Cada pacote (`backend/`, `frontend/`) tem seu próprio `.env.example`. Copie par
 | `SMTP_USER` / `SMTP_PASSWORD` | *(vazio)* | Credenciais SMTP | Credenciais do provedor transacional |
 | `EMAIL_FROM` | `no-reply@financeflow.local` | Remetente dos e-mails de alerta | Domínio verificado no provedor |
 
+Com `ENVIRONMENT=production`, o backend se recusa a iniciar se `SECRET_KEY` estiver ausente, com o valor padrão ou com menos de 32 caracteres.
+
 **Nunca** commitar `SECRET_KEY`, credenciais de banco ou credenciais SMTP reais.
 
 ## Frontend (`frontend/.env`)

@@ -2,6 +2,12 @@
 
 Todas as mudanças relevantes deste projeto são documentadas neste arquivo, agrupadas por fase do [roadmap](docs/01-discovery.md#13-cronograma-de-desenvolvimento-por-fases).
 
+## [Fase 5] — Deploy
+
+### Adicionado
+- Scripts e configurações de deploy em VPS (`deploy/`): preparação do servidor, nginx, serviço systemd, PostgreSQL ajustado para pouca memória, backup diário do banco e deploy com releases versionadas e rollback.
+- O backend se recusa a iniciar em produção sem uma `SECRET_KEY` forte.
+
 ## [Fase 4] — Fechamento do MVP
 
 ### Adicionado

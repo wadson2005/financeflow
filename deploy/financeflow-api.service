@@ -1,0 +1,35 @@
+# systemd unit for the FinanceFlow API (installed to /etc/systemd/system/).
+[Unit]
+Description=FinanceFlow API (FastAPI/uvicorn)
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=financeflow
+Group=financeflow
+WorkingDirectory=/opt/financeflow/current/backend
+EnvironmentFile=/opt/financeflow/shared/backend.env
+# Bound to loopback only: nginx is the single public entry point.
+ExecStart=/opt/financeflow/current/backend/.venv/bin/uvicorn app.main:app \
+    --host 127.0.0.1 --port 8001 --workers 1 \
+    --proxy-headers --forwarded-allow-ips 127.0.0.1 --no-server-header
+Restart=always
+RestartSec=3
+
+# Small VPS (1 GB RAM): cap the API so it can't starve the other services.
+MemoryMax=300M
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/financeflow/shared
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target
