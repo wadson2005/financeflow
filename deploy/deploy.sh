@@ -57,17 +57,32 @@ install -d "$WEB/releases/$RELEASE"
 tar -xzf /tmp/frontend.tgz -C "$WEB/releases/$RELEASE"
 rm -f /tmp/frontend.tgz /tmp/backend.tgz
 
+healthy() {
+  for i in $(seq 1 20); do
+    curl -fsS http://127.0.0.1:8001/health >/dev/null 2>&1 && return 0
+    sleep 1
+  done
+  return 1
+}
+
+PREV_APP=$(readlink "$APP/current" || true)
+PREV_WEB=$(readlink "$WEB/current" || true)
+
 echo "    switching to $RELEASE"
 ln -sfn "$REL" "$APP/current"
 ln -sfn "$WEB/releases/$RELEASE" "$WEB/current"
 systemctl restart financeflow-api
 
-for i in $(seq 1 20); do
-  curl -fsS http://127.0.0.1:8001/health >/dev/null 2>&1 && break
-  sleep 1
-done
-curl -fsS http://127.0.0.1:8001/health >/dev/null || {
-  echo "API failed to start:"; journalctl -u financeflow-api -n 40 --no-pager; exit 1; }
+if ! healthy; then
+  echo "API failed to start:"; journalctl -u financeflow-api -n 40 --no-pager
+  if [ -n "$PREV_APP" ] && [ -n "$PREV_WEB" ]; then
+    echo "    rolling back to $(basename "$PREV_APP")"
+    ln -sfn "$PREV_APP" "$APP/current"
+    ln -sfn "$PREV_WEB" "$WEB/current"
+    systemctl restart financeflow-api
+  fi
+  exit 1
+fi
 
 # Keep the 3 most recent releases of each.
 ls -1dt "$APP"/releases/* | tail -n +4 | xargs -r rm -rf

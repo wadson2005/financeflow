@@ -7,6 +7,11 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, agr
 ### Adicionado
 - Scripts e configurações de deploy em VPS (`deploy/`): preparação do servidor, nginx, serviço systemd, PostgreSQL ajustado para pouca memória, backup diário do banco e deploy com releases versionadas e rollback.
 - O backend se recusa a iniciar em produção sem uma `SECRET_KEY` forte.
+- HTTPS com Let's Encrypt e cabeçalhos de segurança em todas as rotas (HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`).
+- O deploy volta automaticamente para a release anterior se a API não responder ao `/health`.
+
+### Corrigido
+- No Windows, o Git Bash convertia `VITE_API_BASE_URL=/api/v1` em caminho local e o build apontava para uma URL inválida. A URL agora vem de `frontend/.env.production`, e o deploy recusa um build com URL errada.
 
 ## [Fase 4] — Fechamento do MVP
 

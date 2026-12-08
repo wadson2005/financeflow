@@ -32,7 +32,7 @@ ssh root@<vps> 'certbot --nginx -d financeflow.wadson.studio'   # depois que o D
 bash deploy/deploy.sh            # publica o commit atual (HEAD)
 ```
 
-O script recusa publicar com alterações não commitadas, gera o build do frontend localmente, roda as migrations e só troca a release ativa se o `/health` responder.
+O script recusa publicar com alterações não commitadas ou com a URL da API errada no build, gera o build do frontend localmente, roda as migrations e ativa a nova release. Se o `/health` não responder em 20 s, volta automaticamente para a release anterior (as migrations não são desfeitas).
 
 ## Rollback
 
