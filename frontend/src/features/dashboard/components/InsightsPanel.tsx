@@ -1,12 +1,9 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
+import { useFormatCurrency } from '@/features/settings/hooks'
 import type { DashboardParams } from '../api'
 import { useInsights } from '../hooks'
-
-function formatCurrency(value: string) {
-  return Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-}
 
 function ChangeIndicator({ pct, goodWhenUp }: { pct: string | null; goodWhenUp: boolean }) {
   if (pct === null) {
@@ -40,6 +37,7 @@ function InsightRow({ label, value }: { label: string; value: string }) {
 }
 
 export function InsightsPanel({ params }: { params: DashboardParams }) {
+  const formatCurrency = useFormatCurrency()
   const { data, isLoading } = useInsights(params)
 
   return (

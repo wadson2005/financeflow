@@ -48,6 +48,13 @@ export function setSession(tokens: TokenPair) {
   emit()
 }
 
+/** Replaces the cached user after a profile edit, keeping the current tokens. */
+export function updateSessionUser(user: UserRead) {
+  if (!state.accessToken) return
+  state = { ...state, user }
+  emit()
+}
+
 export function clearSession() {
   localStorage.removeItem(REFRESH_TOKEN_KEY)
   state = { accessToken: null, user: null, isBootstrapping: false }

@@ -34,8 +34,13 @@ class UserAdminUpdate(BaseModel):
 
 
 class UserProfileUpdate(BaseModel):
+    """Changing the password or the e-mail (the login identifier) requires
+    `current_password`, so a hijacked session can't take over the account."""
+
     model_config = ConfigDict(extra="forbid")
 
     name: str | None = Field(default=None, min_length=1, max_length=120)
+    email: EmailStr | None = None
     password: str | None = Field(default=None, min_length=8, max_length=72)
-    avatar_url: str | None = None
+    current_password: str | None = Field(default=None, max_length=72)
+    avatar_url: str | None = Field(default=None, max_length=500)

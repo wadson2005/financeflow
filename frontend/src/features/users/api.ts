@@ -13,6 +13,19 @@ export type UpdateUserPayload = {
   is_active?: boolean
 }
 
+export type UpdateProfilePayload = {
+  name?: string
+  email?: string
+  avatar_url?: string | null
+  password?: string
+  current_password?: string
+}
+
+export async function updateProfile(payload: UpdateProfilePayload): Promise<UserRead> {
+  const { data } = await apiClient.patch<UserRead>('/users/me', payload)
+  return data
+}
+
 export async function listUsers(): Promise<UserRead[]> {
   const { data } = await apiClient.get<UserRead[]>('/users')
   return data

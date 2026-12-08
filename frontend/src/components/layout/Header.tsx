@@ -1,7 +1,7 @@
-import { LogOut, Moon, Sun } from 'lucide-react'
+import { LogOut, Moon, Sun, UserRound } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useNavigate } from 'react-router-dom'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -12,20 +12,15 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useLogout } from '@/features/auth/hooks'
+import { useCompanySettings } from '@/features/settings/hooks'
+import { initials } from '@/lib/initials'
 import { roleLabels } from '@/lib/roles'
 import { useSession } from '@/lib/use-session'
-
-function initials(name: string) {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('')
-}
+import { MobileNav } from './MobileNav'
 
 export function Header() {
   const { user } = useSession()
+  const { data: company } = useCompanySettings()
   const { theme, setTheme } = useTheme()
   const logout = useLogout()
   const navigate = useNavigate()
@@ -35,8 +30,13 @@ export function Header() {
   }
 
   return (
-    <header className="flex h-14 items-center justify-between border-b px-4">
-      <div />
+    <header className="flex h-14 items-center justify-between gap-2 border-b px-2 sm:px-4">
+      <div className="flex min-w-0 items-center gap-1">
+        <MobileNav />
+        <span className="truncate text-sm font-medium text-muted-foreground">
+          {company?.name}
+        </span>
+      </div>
       <div className="flex items-center gap-2">
         <Button
           variant="ghost"
@@ -54,6 +54,7 @@ export function Header() {
             render={<Button variant="ghost" className="flex items-center gap-2 px-2" />}
           >
             <Avatar className="size-7">
+              {user?.avatar_url && <AvatarImage src={user.avatar_url} alt="" />}
               <AvatarFallback>{user ? initials(user.name) : '?'}</AvatarFallback>
             </Avatar>
             <span className="hidden text-sm font-medium sm:inline">{user?.name}</span>
@@ -68,6 +69,10 @@ export function Header() {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => navigate('/profile')}>
+              <UserRound className="size-4" />
+              Meu perfil
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={handleLogout} disabled={logout.isPending}>
               <LogOut className="size-4" />
               Sair

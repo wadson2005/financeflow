@@ -9,13 +9,11 @@ import {
 } from '@/components/ui/select'
 import { AlertsPanel } from '@/features/alerts/components/AlertsPanel'
 import { CashFlowChart } from '@/features/dashboard/components/CashFlowChart'
+import { CategoryBreakdownChart } from '@/features/dashboard/components/CategoryBreakdownChart'
 import { InsightsPanel } from '@/features/dashboard/components/InsightsPanel'
 import { useCashFlow, useDashboardSummary } from '@/features/dashboard/hooks'
+import { useFormatCurrency } from '@/features/settings/hooks'
 import { getPeriodRange, periodPresetLabels, type PeriodPreset } from '@/lib/date-periods'
-
-function formatCurrency(value: string) {
-  return Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-}
 
 function StatTile({ label, value }: { label: string; value: string }) {
   return (
@@ -32,6 +30,7 @@ function StatTile({ label, value }: { label: string; value: string }) {
 
 export function DashboardPage() {
   const [preset, setPreset] = useState<PeriodPreset>('this-month')
+  const formatCurrency = useFormatCurrency()
   const { dateFrom, dateTo } = getPeriodRange(preset)
   const params = { date_from: dateFrom, date_to: dateTo }
 
@@ -39,8 +38,8 @@ export function DashboardPage() {
   const { data: cashFlow, isLoading: cashFlowLoading } = useCashFlow(params)
 
   return (
-    <div className="flex flex-col gap-4 p-6">
-      <div className="flex items-center justify-between">
+    <div className="flex flex-col gap-4 p-4 sm:p-6">
+      <div className="flex items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">Dashboard</h1>
         <Select value={preset} onValueChange={(value) => value && setPreset(value as PeriodPreset)}>
           <SelectTrigger size="sm" className="w-40">
@@ -96,6 +95,8 @@ export function DashboardPage() {
           <AlertsPanel />
         </div>
       </div>
+
+      <CategoryBreakdownChart params={params} />
     </div>
   )
 }

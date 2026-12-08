@@ -56,3 +56,31 @@ class TestCategoriesCrud:
         fetched = admin_client.get(f"/api/v1/categories/{category['id']}")
         assert fetched.status_code == 200
         assert fetched.json()["is_active"] is False
+
+    def test_category_with_transactions_can_be_deactivated(
+        self, admin_client: AuthedClient
+    ) -> None:
+        """RN05: inactivation is the safe path, so it is always allowed; the
+        linked transaction keeps its category reference."""
+        account_id = admin_client.post("/api/v1/accounts", json={"name": "Conta"}).json()["id"]
+        category = admin_client.post(
+            "/api/v1/categories", json={"name": "Aluguel", "type": "expense"}
+        ).json()
+        tx = admin_client.post(
+            "/api/v1/transactions",
+            json={
+                "bank_account_id": account_id,
+                "category_id": category["id"],
+                "type": "expense",
+                "amount": "100.00",
+                "description": "Aluguel",
+                "due_date": "2026-08-10",
+            },
+        ).json()
+
+        assert admin_client.delete(f"/api/v1/categories/{category['id']}").status_code == 204
+        assert admin_client.get(f"/api/v1/categories/{category['id']}").json()["is_active"] is False
+        assert (
+            admin_client.get(f"/api/v1/transactions/{tx['id']}").json()["category_id"]
+            == (category["id"])
+        )

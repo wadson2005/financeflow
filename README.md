@@ -93,7 +93,7 @@ SaaS multi-tenant real: uma única instância atende múltiplas empresas, com is
 
 O cronograma completo por fases está em [`docs/01-discovery.md`](docs/01-discovery.md#13-cronograma-de-desenvolvimento-por-fases) e o histórico de mudanças em [`CHANGELOG.md`](CHANGELOG.md).
 
-**Estado atual: Fases 0 a 3 concluídas** (setup, fundação multi-tenant, núcleo financeiro, e diferenciais — indicadores inteligentes, alertas com e-mail, importação CSV e exportação Excel/PDF). O desenvolvimento foi pausado neste ponto — Fases 4 a 6 (polimento visual, deploy e material de portfólio) permanecem como roadmap futuro, não implementadas.
+**Estado atual: Fases 0 a 5 concluídas** (setup, fundação multi-tenant, núcleo financeiro, diferenciais, fechamento do MVP e deploy). Em produção em [financeflow.wadson.studio](https://financeflow.wadson.studio); infraestrutura descrita em [`deploy/README.md`](deploy/README.md).
 
 ## Sobre o desenvolvimento deste projeto
 

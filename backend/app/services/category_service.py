@@ -43,11 +43,9 @@ def update_category(
 
 
 def deactivate_category(db: Session, tenant_id: uuid.UUID, category_id: uuid.UUID) -> None:
-    """RN05: categories are never hard-deleted, only inactivated — and only
-    when they have no linked transactions."""
-    if _has_linked_transactions(category_id):
-        raise ConflictError("Category has linked transactions and cannot be deactivated")
-
+    """RN05: categories are never hard-deleted, only inactivated. Inactivation
+    is always allowed — linked transactions keep pointing at the (now
+    inactive) category, so history and reports stay intact."""
     category = CategoryRepository(db, tenant_id).update(category_id, is_active=False)
     if category is None:
         raise NotFoundError("Category not found")
@@ -69,8 +67,3 @@ def _validate_parent(
     # lookup, so a parent_id from another tenant is treated as not found.
     if CategoryRepository(db, tenant_id).get(parent_id) is None:
         raise NotFoundError("Parent category not found")
-
-
-def _has_linked_transactions(category_id: uuid.UUID) -> bool:
-    # TODO Fase 2: check the transactions table once it exists.
-    return False

@@ -13,7 +13,10 @@ class TestUserProfile:
         assert resp.json()["name"] == "Novo Nome"
 
     def test_update_me_can_change_password(self, admin_client: AuthedClient) -> None:
-        resp = admin_client.patch("/api/v1/users/me", json={"password": "nova-senha-123"})
+        resp = admin_client.patch(
+            "/api/v1/users/me",
+            json={"password": "nova-senha-123", "current_password": "senha1234"},
+        )
         assert resp.status_code == 200
 
         login_resp = admin_client.client.post(
@@ -21,6 +24,62 @@ class TestUserProfile:
             json={"email": "admin@example.com", "password": "nova-senha-123"},
         )
         assert login_resp.status_code == 200
+
+    def test_password_change_requires_current_password(self, admin_client: AuthedClient) -> None:
+        missing = admin_client.patch("/api/v1/users/me", json={"password": "nova-senha-123"})
+        assert missing.status_code == 400
+
+        wrong = admin_client.patch(
+            "/api/v1/users/me",
+            json={"password": "nova-senha-123", "current_password": "errada123"},
+        )
+        assert wrong.status_code == 400
+
+        # The old password still works: nothing was changed.
+        login_resp = admin_client.client.post(
+            "/api/v1/auth/login", json={"email": "admin@example.com", "password": "senha1234"}
+        )
+        assert login_resp.status_code == 200
+
+    def test_update_me_can_change_email(self, admin_client: AuthedClient) -> None:
+        resp = admin_client.patch(
+            "/api/v1/users/me",
+            json={"email": "novo@example.com", "current_password": "senha1234"},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["email"] == "novo@example.com"
+
+        login_resp = admin_client.client.post(
+            "/api/v1/auth/login", json={"email": "novo@example.com", "password": "senha1234"}
+        )
+        assert login_resp.status_code == 200
+
+    def test_email_change_requires_current_password(self, admin_client: AuthedClient) -> None:
+        resp = admin_client.patch("/api/v1/users/me", json={"email": "novo@example.com"})
+        assert resp.status_code == 400
+
+    def test_same_email_does_not_require_current_password(self, admin_client: AuthedClient) -> None:
+        resp = admin_client.patch(
+            "/api/v1/users/me", json={"name": "Outro", "email": "admin@example.com"}
+        )
+        assert resp.status_code == 200
+
+    def test_email_change_rejects_email_in_use(
+        self, admin_client: AuthedClient, tenant_b: AuthedClient
+    ) -> None:
+        resp = admin_client.patch(
+            "/api/v1/users/me",
+            json={"email": "admin.b@example.com", "current_password": "senha1234"},
+        )
+        assert resp.status_code == 409
+
+    def test_avatar_can_be_set_and_cleared(self, admin_client: AuthedClient) -> None:
+        url = "https://example.com/avatar.png"
+        resp = admin_client.patch("/api/v1/users/me", json={"avatar_url": url})
+        assert resp.json()["avatar_url"] == url
+
+        resp = admin_client.patch("/api/v1/users/me", json={"avatar_url": None})
+        assert resp.json()["avatar_url"] is None
 
 
 class TestUserInviteAndAdmin:

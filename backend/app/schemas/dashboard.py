@@ -46,3 +46,19 @@ class DashboardInsights(BaseModel):
     top_supplier: CounterpartyTotal | None
     period_start: date
     period_end: date
+
+
+class CategoryBreakdownItem(BaseModel):
+    category_id: uuid.UUID
+    name: str
+    total: Decimal
+
+
+class CategoryBreakdown(BaseModel):
+    """RF10: paid income and expenses grouped by category for the period,
+    each list sorted by total, largest first."""
+
+    income: list[CategoryBreakdownItem]
+    expenses: list[CategoryBreakdownItem]
+    period_start: date
+    period_end: date

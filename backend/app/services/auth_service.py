@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.logging import get_logger
 from app.core.security import (
     create_access_token,
     generate_refresh_token,
@@ -24,6 +25,8 @@ from app.repositories.user_repository import UserRepository, find_user_by_email_
 from app.schemas.auth import SignupRequest, TokenPair
 from app.schemas.user import UserRead
 
+logger = get_logger(__name__)
+
 
 def signup(db: Session, data: SignupRequest) -> TokenPair:
     if find_user_by_email_across_tenants(db, data.email) is not None:
@@ -43,14 +46,19 @@ def signup(db: Session, data: SignupRequest) -> TokenPair:
         db.rollback()
         raise ConflictError("Email already registered") from exc
 
+    logger.info("Signup tenant=%s admin=%s", tenant.id, admin.id)
     return _issue_token_pair(db, admin)
 
 
 def login(db: Session, email: str, password: str) -> TokenPair:
     user = find_user_by_email_across_tenants(db, email)
     if user is None or not user.is_active or not verify_password(password, user.password_hash):
+        # Never log the e-mail or password attempted (RNF12); the user id is
+        # only known — and only logged — when the account exists.
+        logger.warning("Login failed user=%s", user.id if user is not None else "unknown")
         raise UnauthorizedError("Invalid email or password")
 
+    logger.info("Login tenant=%s user=%s", user.tenant_id, user.id)
     return _issue_token_pair(db, user)
 
 

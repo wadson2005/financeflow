@@ -143,3 +143,24 @@ export type AlertSettings = {
   alert_email_enabled: boolean
   alert_notify_email: string | null
 }
+
+export type Currency = 'BRL' | 'USD' | 'EUR'
+
+export type CompanySettings = {
+  name: string
+  currency: Currency
+  fiscal_year_start_month: number
+}
+
+export type CategoryBreakdownItem = {
+  category_id: string
+  name: string
+  total: string
+}
+
+export type CategoryBreakdown = {
+  income: CategoryBreakdownItem[]
+  expenses: CategoryBreakdownItem[]
+  period_start: string
+  period_end: string
+}

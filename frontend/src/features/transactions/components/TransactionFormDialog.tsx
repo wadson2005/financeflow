@@ -23,10 +23,14 @@ import { useAccounts } from '@/features/accounts/hooks'
 import { useCategories } from '@/features/categories/hooks'
 import { useCostCenters } from '@/features/cost-centers/hooks'
 import { getErrorMessage } from '@/lib/api-error'
+import { todayIso } from '@/lib/date-periods'
 import type { TransactionRead } from '@/types/api'
 import { useCreateTransaction, useUpdateTransaction } from '../hooks'
 import {
+  MAX_RECURRENCE_OCCURRENCES,
   NO_COST_CENTER,
+  NO_RECURRENCE,
+  recurrenceLabels,
   transactionFormSchema,
   transactionStatusLabels,
   transactionTypeLabels,
@@ -50,6 +54,8 @@ const emptyDefaults: TransactionFormValues = {
   dueDate: '',
   paidDate: '',
   status: 'pending',
+  recurrence: NO_RECURRENCE,
+  recurrenceCount: '12',
 }
 
 export function TransactionFormDialog({
@@ -79,6 +85,7 @@ export function TransactionFormDialog({
   })
 
   const selectedType = watch('type')
+  const selectedRecurrence = watch('recurrence')
 
   useEffect(() => {
     if (open) {
@@ -95,6 +102,8 @@ export function TransactionFormDialog({
               dueDate: transaction.due_date,
               paidDate: transaction.paid_date ?? '',
               status: transaction.status,
+              recurrence: transaction.recurrence ?? NO_RECURRENCE,
+              recurrenceCount: '12',
             }
           : emptyDefaults,
       )
@@ -113,17 +122,27 @@ export function TransactionFormDialog({
       description: values.description,
       counterparty: values.counterparty || null,
       due_date: values.dueDate,
-      paid_date: values.paidDate || null,
+      // A paid entry without a payment date is assumed paid today.
+      paid_date: values.paidDate || (values.status === 'paid' ? todayIso() : null),
       status: values.status,
+      recurrence: values.recurrence !== NO_RECURRENCE ? values.recurrence : null,
     }
+    const occurrences =
+      !isEditing && values.recurrence !== NO_RECURRENCE ? Number(values.recurrenceCount) : null
 
     const mutation = isEditing
       ? updateTransaction.mutateAsync({ id: transaction!.id, payload })
-      : createTransaction.mutateAsync(payload)
+      : createTransaction.mutateAsync({ ...payload, recurrence_count: occurrences })
 
     mutation
       .then(() => {
-        toast.success(isEditing ? 'Lançamento atualizado' : 'Lançamento criado')
+        toast.success(
+          isEditing
+            ? 'Lançamento atualizado'
+            : occurrences
+              ? `${occurrences} lançamentos criados`
+              : 'Lançamento criado',
+        )
         onOpenChange(false)
       })
       .catch((error) => toast.error(getErrorMessage(error)))
@@ -137,7 +156,7 @@ export function TransactionFormDialog({
         </DialogHeader>
 
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Label>Tipo</Label>
               <Controller
@@ -197,7 +216,7 @@ export function TransactionFormDialog({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Label>Conta</Label>
               <Controller
@@ -249,7 +268,7 @@ export function TransactionFormDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Label htmlFor="amount">Valor</Label>
               <Input id="amount" inputMode="decimal" {...register('amount')} />
@@ -287,7 +306,7 @@ export function TransactionFormDialog({
             <Input id="counterparty" {...register('counterparty')} />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2">
               <Label htmlFor="dueDate">Vencimento</Label>
               <Input id="dueDate" type="date" {...register('dueDate')} />
@@ -301,6 +320,57 @@ export function TransactionFormDialog({
               <Input id="paidDate" type="date" {...register('paidDate')} />
             </div>
           </div>
+
+          {!isEditing && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-2">
+                <Label>Repetir</Label>
+                <Controller
+                  control={control}
+                  name="recurrence"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value}
+                      onValueChange={(value) => value && field.onChange(value)}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(recurrenceLabels).map(([value, label]) => (
+                          <SelectItem key={value} value={value}>
+                            {label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </div>
+
+              {selectedRecurrence !== NO_RECURRENCE && (
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="recurrenceCount">Nº de ocorrências</Label>
+                  <Input
+                    id="recurrenceCount"
+                    type="number"
+                    min={2}
+                    max={MAX_RECURRENCE_OCCURRENCES}
+                    {...register('recurrenceCount')}
+                  />
+                  {errors.recurrenceCount && (
+                    <p className="text-sm text-destructive">{errors.recurrenceCount.message}</p>
+                  )}
+                </div>
+              )}
+              {selectedRecurrence !== NO_RECURRENCE && (
+                <p className="text-xs sm:col-span-2 text-muted-foreground">
+                  As próximas ocorrências são criadas como pendentes, a partir do vencimento
+                  informado.
+                </p>
+              )}
+            </div>
+          )}
 
           <DialogFooter>
             <Button type="submit" disabled={isPending}>

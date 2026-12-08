@@ -14,6 +14,7 @@ import {
 import { AccountFormDialog } from '@/features/accounts/components/AccountFormDialog'
 import { useAccounts, useDeactivateAccount } from '@/features/accounts/hooks'
 import { accountTypeLabels } from '@/features/accounts/schemas'
+import { useFormatCurrency } from '@/features/settings/hooks'
 import { getErrorMessage } from '@/lib/api-error'
 import { useCanWrite } from '@/lib/permissions'
 import type { AccountRead } from '@/types/api'
@@ -22,6 +23,7 @@ export function AccountsPage() {
   const { data: accounts, isLoading } = useAccounts()
   const deactivateAccount = useDeactivateAccount()
   const canWrite = useCanWrite()
+  const formatCurrency = useFormatCurrency()
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingAccount, setEditingAccount] = useState<AccountRead | null>(null)
@@ -44,7 +46,7 @@ export function AccountsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4 p-6">
+    <div className="flex flex-col gap-4 p-4 sm:p-6">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">Contas bancárias</h1>
         {canWrite && (
@@ -87,7 +89,7 @@ export function AccountsPage() {
                 <TableCell className="font-medium">{account.name}</TableCell>
                 <TableCell>{account.bank_name ?? '—'}</TableCell>
                 <TableCell>{accountTypeLabels[account.type]}</TableCell>
-                <TableCell>{account.initial_balance}</TableCell>
+                <TableCell className="tabular-nums">{formatCurrency(account.initial_balance)}</TableCell>
                 <TableCell>
                   <Badge variant={account.is_active ? 'default' : 'secondary'}>
                     {account.is_active ? 'Ativa' : 'Inativa'}

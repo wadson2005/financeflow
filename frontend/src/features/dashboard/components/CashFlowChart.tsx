@@ -8,11 +8,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { useFormatCurrency } from '@/features/settings/hooks'
 import type { CashFlowPoint } from '@/types/api'
-
-function formatCurrency(value: number) {
-  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-}
 
 function formatDateLabel(iso: string) {
   const [, month, day] = iso.split('-')
@@ -28,6 +25,7 @@ function CashFlowTooltip({
   payload?: { name: string; value: number; color: string }[]
   label?: string
 }) {
+  const formatCurrency = useFormatCurrency()
   if (!active || !payload?.length) return null
 
   return (
@@ -50,6 +48,7 @@ function CashFlowTooltip({
 }
 
 export function CashFlowChart({ points }: { points: CashFlowPoint[] }) {
+  const formatCurrency = useFormatCurrency()
   const data = points.map((p) => ({
     date: p.date,
     Receitas: Number(p.income),

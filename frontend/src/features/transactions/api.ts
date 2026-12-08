@@ -20,6 +20,8 @@ export type TransactionPayload = {
   paid_date?: string | null
   status?: TransactionStatus
   recurrence?: RecurrenceFrequency | null
+  /** Create-only: total occurrences to generate for a recurring entry. */
+  recurrence_count?: number | null
 }
 
 export type ListTransactionsParams = {
