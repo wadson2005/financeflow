@@ -96,6 +96,11 @@ def _notify_critical_alerts(db: Session, tenant_id: uuid.UUID, alerts: list[Aler
     )
 
 
+def format_days(days: int) -> str:
+    """Quantidade de dias por extenso, no singular ou no plural ("1 dia", "3 dias")."""
+    return f"{days} dia" if days == 1 else f"{days} dias"
+
+
 def _detect_due_soon_and_overdue(db: Session, tenant_id: uuid.UUID) -> list[Detected]:
     today = date.today()
     threshold = today + timedelta(days=DUE_SOON_DAYS)
@@ -111,14 +116,14 @@ def _detect_due_soon_and_overdue(db: Session, tenant_id: uuid.UUID) -> list[Dete
     for tx in db.execute(stmt).scalars().all():
         if tx.due_date < today:
             days_overdue = (today - tx.due_date).days
-            message = f'"{tx.description}" está vencido há {days_overdue} dia(s)'
+            message = f'"{tx.description}" está vencido há {format_days(days_overdue)}'
             detected.append((AlertType.OVERDUE, str(tx.id), message))
         else:
             days_left = (tx.due_date - today).days
             message = (
                 f'"{tx.description}" vence hoje'
                 if days_left == 0
-                else f'"{tx.description}" vence em {days_left} dia(s)'
+                else f'"{tx.description}" vence em {format_days(days_left)}'
             )
             detected.append((AlertType.DUE_SOON, str(tx.id), message))
     return detected

@@ -79,6 +79,7 @@ class TestAlertGeneration:
         alerts = admin_client.get("/api/v1/alerts").json()
 
         assert any(a["type"] == "overdue" for a in alerts)
+        assert any(a["message"] == '"Conta vencida" está vencido há 2 dias' for a in alerts)
 
     def test_no_due_date_alerts_for_transactions_far_in_the_future(
         self, admin_client: AuthedClient
@@ -208,6 +209,7 @@ class TestAlertReadState:
         )
 
         alerts = admin_client.get("/api/v1/alerts").json()
+        assert alerts[0]["message"].endswith("vence em 1 dia")
         alert_id = alerts[0]["id"]
 
         marked = admin_client.patch(f"/api/v1/alerts/{alert_id}/read")
