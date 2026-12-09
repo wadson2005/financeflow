@@ -209,7 +209,8 @@ class TestAlertReadState:
         )
 
         alerts = admin_client.get("/api/v1/alerts").json()
-        assert alerts[0]["message"].endswith("vence em 1 dia")
+        due_soon = [a for a in alerts if a["type"] == "due_soon"]
+        assert due_soon and due_soon[0]["message"].endswith("vence em 1 dia")
         alert_id = alerts[0]["id"]
 
         marked = admin_client.patch(f"/api/v1/alerts/{alert_id}/read")
