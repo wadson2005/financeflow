@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import { useFormatCurrency } from '@/features/settings/hooks'
+import { formatPercent } from '@/lib/format'
 import type { DashboardParams } from '../api'
 import { useInsights } from '../hooks'
 
@@ -21,8 +22,9 @@ function ChangeIndicator({ pct, goodWhenUp }: { pct: string | null; goodWhenUp: 
         isGood ? 'text-success' : 'text-destructive',
       )}
     >
-      <Icon className="size-3.5" />
-      {Math.abs(value).toFixed(1)}%
+      <Icon className="size-3.5" aria-hidden="true" />
+      <span className="sr-only">{isUp ? 'Alta de ' : 'Queda de '}</span>
+      {formatPercent(Math.abs(value))}
     </span>
   )
 }

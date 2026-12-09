@@ -10,3 +10,8 @@ export const currencyLabels: Record<Currency, string> = {
 export function formatCurrency(value: string | number, currency: Currency = 'BRL'): string {
   return Number(value).toLocaleString('pt-BR', { style: 'currency', currency })
 }
+
+/** Formats a percentage in pt-BR notation with one decimal place: 10.2 → "10,2%". */
+export function formatPercent(value: number): string {
+  return `${value.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
+}
